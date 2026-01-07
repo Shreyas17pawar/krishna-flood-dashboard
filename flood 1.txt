@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Krishna River Basin Flood Monitoring Dashboard</title>
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Montserrat:wght@700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Roboto', sans-serif;
+            margin: 0;
+            padding: 0;
+            background: linear-gradient(to bottom, #a7d8ff, #e0f7fa);
+            color: #333;
+            font-size: 14px;
+        }
+        header {
+            background: linear-gradient(rgba(0, 77, 64, 0.75), rgba(0, 150, 136, 0.75)), url('https://upload.wikimedia.org/wikipedia/commons/f/f9/Back_Water_View.jpg') no-repeat center center/cover;
+            color: white;
+            text-align: center;
+            padding: 80px 20px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.3);
+        }
+        header h1 {
+            font-family: 'Montserrat', sans-serif;
+            font-size: 2.6em;
+            margin: 0;
+            text-shadow: 3px 3px 10px rgba(0,0,0,0.6);
+            letter-spacing: 1.5px;
+        }
+        header p {
+            font-size: 1.3em;
+            margin: 15px 0 0;
+            text-shadow: 2px 2px 8px rgba(0,0,0,0.5);
+            max-width: 900px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        nav {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            background: #004d40;
+            padding: 12px 0;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+        }
+        nav a {
+            color: white;
+            text-decoration: none;
+            margin: 8px 16px;
+            font-weight: 500;
+            padding: 8px 16px;
+            border-radius: 30px;
+            transition: background 0.3s, transform 0.2s;
+            font-size: 0.95em;
+        }
+        nav a:hover {
+            background: rgba(255,255,255,0.25);
+            transform: scale(1.08);
+        }
+        .container {
+            max-width: 1400px;
+            margin: 25px auto;
+            padding: 15px;
+        }
+        section {
+            margin-bottom: 40px;
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.15);
+            padding: 25px;
+            transition: transform 0.3s;
+        }
+        section:hover { transform: translateY(-5px); }
+        h2 {
+            color: #004d40;
+            border-left: 6px solid #009688;
+            padding-left: 15px;
+            margin-bottom: 25px;
+            font-size: 1.6em;
+        }
+        #map {
+            height: 500px;
+            border-radius: 12px;
+            box-shadow: 0 6px 12px rgba(0,0,0,0.2);
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 20px;
+        }
+        .card {
+            background: linear-gradient(to bottom, #f0f8ff, #ffffff);
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.1);
+            transition: all 0.4s ease;
+            cursor: pointer;
+        }
+        .card:hover {
+            transform: translateY(-10px) scale(1.03);
+            box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+        }
+        .card img {
+            width: 100%;
+            height: 230px;
+            object-fit: cover;
+            transition: transform 0.5s;
+        }
+        .card:hover img { transform: scale(1.15); }
+        .card-content {
+            padding: 18px;
+            text-align: center;
+        }
+        .card-content h3 {
+            color: #00796b;
+            margin: 0 0 8px;
+            font-size: 1.2em;
+        }
+        .card-content p { font-size: 0.95em; }
+        .alert-zone {
+            padding: 12px;
+            color: white;
+            font-weight: bold;
+            font-size: 1.2em;
+            text-align: center;
+            border-radius: 8px 8px 0 0;
+            text-shadow: 1px 1px 5px rgba(0,0,0,0.5);
+        }
+        .red { background: linear-gradient(to right, #c62828, #f44336); }
+        .orange { background: linear-gradient(to right, #ef6c00, #ff9800); }
+        .green { background: linear-gradient(to right, #2e7d32, #4caf50); }
+        canvas {
+            max-width: 100%;
+            margin: 15px auto;
+            display: block;
+            border-radius: 12px;
+            box-shadow: 0 6px 12px rgba(0,0,0,0.1);
+        }
+        .live-data {
+            background: linear-gradient(to right, #e8f5e9, #c8e6c9);
+            padding: 20px;
+            border-radius: 12px;
+            font-size: 1em;
+            box-shadow: inset 0 4px 8px rgba(0,0,0,0.05);
+        }
+        .risk-indicator {
+            font-size: 1.6em;
+            padding: 20px;
+            border-radius: 16px;
+            text-align: center;
+            margin: 25px 0;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+            text-shadow: 1px 1px 5px rgba(0,0,0,0.3);
+        }
+        .low-risk { background: linear-gradient(to right, #43a047, #66bb6a); color: white; }
+        button {
+            background: linear-gradient(to right, #00796b, #009688);
+            color: white;
+            border: none;
+            padding: 12px 28px;
+            border-radius: 50px;
+            cursor: pointer;
+            font-size: 1em;
+            font-weight: 500;
+            transition: all 0.3s;
+            margin: 12px 8px;
+            box-shadow: 0 6px 12px rgba(0,0,0,0.15);
+        }
+        button:hover {
+            background: linear-gradient(to right, #004d40, #00796b);
+            transform: translateY(-4px);
+            box-shadow: 0 12px 24px rgba(0,0,0,0.25);
+        }
+        footer {
+            text-align: center;
+            padding: 30px;
+            background: linear-gradient(to right, #004d40, #00796b);
+            color: white;
+            margin-top: 50px;
+            font-size: 1em;
+        }
+
+        /* Lightbox Styles */
+        .lightbox {
+            display: none;
+            position: fixed;
+            z-index: 2000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.9);
+            justify-content: center;
+            align-items: center;
+            overflow: auto;
+        }
+        .lightbox img {
+            max-width: 90%;
+            max-height: 90%;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            animation: zoom 0.4s;
+        }
+        @keyframes zoom {
+            from { transform: scale(0.8); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+        .close {
+            position: absolute;
+            top: 20px;
+            right: 35px;
+            color: #f1f1f1;
+            font-size: 40px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+        .close:hover {
+            color: #bbb;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Krishna River Basin Flood Monitoring Dashboard</h1>
+        <p>Advanced GIS-Based Real-Time Flood Risk Assessment & Alert System – Kolhapur, Maharashtra</p>
+    </header>
+
+    <nav>
+        <a href="#overview">Overview Map</a>
+        <a href="#geo-maps">Geo-Modeling Maps</a>
+        <a href="#rainfall">Rainfall Prediction</a>
+        <a href="#live-weather">Live Weather</a>
+        <a href="#risk-level">Current Risk</a>
+        <a href="#alerts">Flood Zones</a>
+        <a href="#app">KABANDHAM App</a>
+    </nav>
+
+    <div class="container">
+        <!-- Original Sequence Restored -->
+        <section id="overview">
+            <h2>Interactive GIS Overview Map</h2>
+            <div id="map"></div>
+            <div style="text-align: center; margin-top: 20px;">
+                <button onclick="zoomToKolhapur()">Zoom to Kolhapur Region</button>
+                <button onclick="addFloodLayer()">Toggle Simulated Flood Overlay</button>
+            </div>
+        </section>
+
+        <section id="geo-maps">
+            <h2>Geo-Modeling Maps (Q-GIS Derived)</h2>
+            <div class="grid">
+                <div class="card" onclick="openLightbox('https://www.researchgate.net/publication/368483730/figure/fig1/AS:11431281132714453@1680239488775/Study-area-of-the-entire-Kolhapur-District.ppm')">
+                    <img src="https://www.researchgate.net/publication/368483730/figure/fig1/AS:11431281132714453@1680239488775/Study-area-of-the-entire-Kolhapur-District.ppm" alt="Study Area Kolhapur District">
+                    <div class="card-content"><h3>Kolhapur District Study Area</h3></div>
+                </div>
+                <div class="card" onclick="openLightbox('https://www.researchgate.net/publication/313882176/figure/fig5/AS:464531664183299@1487764387259/Elevation-map-of-Panchganga-basin.png')">
+                    <img src="https://www.researchgate.net/publication/313882176/figure/fig5/AS:464531664183299@1487764387259/Elevation-map-of-Panchganga-basin.png" alt="Elevation Contour Map">
+                    <div class="card-content"><h3>Elevation & Contour Map (10m)</h3></div>
+                </div>
+                <div class="card" onclick="openLightbox('https://dynamic-media-cdn.tripadvisor.com/media/photo-o/0e/d7/91/9d/radhanagari-wildlife.jpg?w=800&h=800&s=1')">
+                    <img src="https://dynamic-media-cdn.tripadvisor.com/media/photo-o/0e/d7/91/9d/radhanagari-wildlife.jpg?w=800&h=800&s=1" alt="Radhanagari Dam Reservoir">
+                    <div class="card-content"><h3>Radhanagari Dam Reservoir View</h3></div>
+                </div>
+                <div class="card" onclick="openLightbox('https://sandrp.in/wp-content/uploads/2016/12/krishna_basin-cwc.png')">
+                    <img src="https://sandrp.in/wp-content/uploads/2016/12/krishna_basin-cwc.png" alt="Krishna Basin Watershed">
+                    <div class="card-content"><h3>Krishna River Basin Watershed</h3></div>
+                </div>
+                <div class="card" onclick="openLightbox('https://www.researchgate.net/publication/362245369/figure/fig2/AS:11431281079229293@1660615883477/The-location-map-of-the-Panchganga-River-basin.png')">
+                    <img src="https://www.researchgate.net/publication/362245369/figure/fig2/AS:11431281079229293@1660615883477/The-location-map-of-the-Panchganga-River-basin.png" alt="Panchganga Delineation">
+                    <div class="card-content"><h3>Panchganga River Delineation</h3></div>
+                </div>
+            </div>
+        </section>
+
+        <section id="rainfall">
+            <h2>Rainfall Trend Prediction (Mathematical Modeling)</h2>
+            <canvas id="rainfallChart"></canvas>
+        </section>
+
+        <section id="live-weather">
+            <h2>Live Weather & Forecast</h2>
+            <div class="live-data">
+                <p><strong>Current Status (Jan 2026):</strong> Dry conditions with minimal precipitation risk in the basin.</p>
+                <p>No immediate flood threat detected.</p>
+            </div>
+            <div style="text-align: center;"><button onclick="alert('Refreshed: Dry weather continues')">Refresh Live Data</button></div>
+        </section>
+
+        <section id="risk-level">
+            <h2>Current Flood Risk Level</h2>
+            <div class="risk-indicator low-risk">LOW RISK – GREEN ZONE</div>
+            <div style="text-align: center;"><button onclick="alert('Latest check: Low Risk')">Update Risk Assessment</button></div>
+        </section>
+
+        <section id="alerts">
+            <h2>Flood Risk Zones & Alert System</h2>
+            <div class="grid">
+                <div class="card" onclick="openLightbox('https://media.springernature.com/lw1200/springer-static/image/art%3A10.1007%2Fs12524-022-01610-y/MediaObjects/12524_2022_1610_Fig5_HTML.png')">
+                    <div class="alert-zone red">HIGH ALERT – RED ZONE</div>
+                    <img src="https://media.springernature.com/lw1200/springer-static/image/art%3A10.1007%2Fs12524-022-01610-y/MediaObjects/12524_2022_1610_Fig5_HTML.png" alt="High Risk Zone Map">
+                    <div class="card-content"><p>Areas prone to severe flooding (e.g., river banks)</p></div>
+                </div>
+                <div class="card" onclick="openLightbox('https://media.springernature.com/lw1200/springer-static/image/art%3A10.1007%2Fs12524-022-01610-y/MediaObjects/12524_2022_1610_Fig1_HTML.png')">
+                    <div class="alert-zone orange">MEDIUM ALERT – ORANGE ZONE</div>
+                    <img src="https://media.springernature.com/lw1200/springer-static/image/art%3A10.1007%2Fs12524-022-01610-y/MediaObjects/12524_2022_1610_Fig1_HTML.png" alt="Medium Risk Zone">
+                    <div class="card-content"><p>Moderate inundation potential</p></div>
+                </div>
+                <div class="card" onclick="openLightbox('https://www.mdpi.com/water/water-14-03771/article_deploy/html/images/water-14-03771-g001.png')">
+                    <div class="alert-zone green">SAFE – GREEN ZONE</div>
+                    <img src="https://www.mdpi.com/water/water-14-03771/article_deploy/html/images/water-14-03771-g001.png" alt="Safe Zone Map">
+                    <div class="card-content"><p>Low to negligible flood risk</p></div>
+                </div>
+            </div>
+            <div style="text-align: center;"><button onclick="simulateAlert()">Simulate Emergency Alert</button></div>
+        </section>
+
+        <section id="app">
+            <h2>KABANDHAM Mobile App Features</h2>
+            <div class="grid">
+                <div class="card" onclick="openLightbox('https://www.mdpi.com/mti/mti-07-00044/article_deploy/html/images/mti-07-00044-g011.png')">
+                    <img src="https://www.mdpi.com/mti/mti-07-00044/article_deploy/html/images/mti-07-00044-g011.png" alt="Modern Flood App Dashboard">
+                    <div class="card-content"><h3>Real-Time Dashboard & Alerts</h3></div>
+                </div>
+                <div class="card" onclick="openLightbox('https://cdn.dribbble.com/userupload/30958313/file/original-5a7b759cc1d54b0fc276b4ed8b224b25.jpg?format=webp&resize=400x300&vertical=center')">
+                    <img src="https://cdn.dribbble.com/userupload/30958313/file/original-5a7b759cc1d54b0fc276b4ed8b224b25.jpg?format=webp&resize=400x300&vertical=center" alt="Zone Detection">
+                    <div class="card-content"><h3>Color-Coded Zone Detection</h3></div>
+                </div>
+                <div class="card" onclick="openLightbox('https://onerain.com/wp-content/uploads/2020/10/contrail8_sensor-1-1000x691-1.png')">
+                    <img src="https://onerain.com/wp-content/uploads/2020/10/contrail8_sensor-1-1000x691-1.png" alt="Sensor Monitoring">
+                    <div class="card-content"><h3>Dam & Sensor Integration</h3></div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <footer>
+        <p>© 2026 Krishna Flood Monitoring Project | Powered by GIS, IoT & Real-Time Data | ANJALI JADHAV</p>
+    </footer>
+
+    <!-- Lightbox Modal -->
+    <div id="lightbox" class="lightbox" onclick="closeLightbox()">
+        <span class="close">&times;</span>
+        <img id="lightbox-img" src="" alt="Enlarged Image">
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // Map Initialization
+        var map = L.map('map').setView([16.7, 74.2], 10);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(map);
+
+        L.marker([16.75, 74.35]).addTo(map).bindPopup('<b>Shirindwad Village</b>');
+        L.marker([16.68, 74.45]).addTo(map).bindPopup('<b>Kurundwad Village</b>');
+        L.marker([16.70, 74.30]).addTo(map).bindPopup('<b>Rajapur Village</b>');
+        L.marker([16.65, 74.15]).addTo(map).bindPopup('<b>Radhanagari Dam</b>');
+
+        // Rainfall Chart
+        const ctx = document.getElementById('rainfallChart').getContext('2d');
+        new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: ['2000', '2005', '2010', '2015', '2019', '2025', '2030'],
+                datasets: [{
+                    label: 'Predicted Annual Rainfall (mm)',
+                    data: [1200, 1350, 1400, 1550, 1800, 1950, 2100],
+                    borderColor: '#009688',
+                    backgroundColor: 'rgba(0, 150, 136, 0.3)',
+                    fill: true,
+                    tension: 0.4,
+                    pointBackgroundColor: '#ffffff',
+                    pointRadius: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { labels: { font: { size: 12 } } } }
+            }
+        });
+
+        // Interactive Functions
+        function zoomToKolhapur() { map.setView([16.7, 74.2], 13); }
+
+        var floodLayer;
+        function addFloodLayer() {
+            if (floodLayer) {
+                map.removeLayer(floodLayer);
+                floodLayer = null;
+            } else {
+                floodLayer = L.polygon([[16.75, 74.35], [16.68, 74.45], [16.70, 74.30]], {
+                    color: '#d32f2f', fillOpacity: 0.4
+                }).addTo(map).bindPopup('<b>Simulated High-Risk Flood Zone</b>');
+            }
+        }
+
+        function simulateAlert() {
+            alert('🚨 FLOOD ALERT SIMULATION 🚨\nCurrent Status: LOW RISK\nNo immediate threat. Stay prepared!');
+        }
+
+        // Lightbox Functions
+        function openLightbox(src) {
+            document.getElementById('lightbox-img').src = src;
+            document.getElementById('lightbox').style.display = 'flex';
+        }
+
+        function closeLightbox() {
+            document.getElementById('lightbox').style.display = 'none';
+        }
+
+        // Close lightbox when clicking outside image
+        window.onclick = function(event) {
+            var lightbox = document.getElementById('lightbox');
+            if (event.target == lightbox) {
+                closeLightbox();
+            }
+        }
+    </script>
+</body>
+</html>
